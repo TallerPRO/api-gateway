@@ -6,24 +6,24 @@ y enruta cada request al microservicio de dominio que corresponde.
 Spring Boot 4.1 · Java 25 · Spring Cloud Gateway (WebMVC) · Spring Security OAuth2 Resource Server.
 
 ```
-SPA (Astro/React) --Bearer JWT--> Gateway :8080 --> ms-tallerpro-jobs    :8081
-                                                --> ms-tallerpro-catalog :8082
-                                                --> ms-tallerpro-report  :8085
-                                                --> ms-tallerpro-audit   :8086
+SPA (Astro/React) --Bearer JWT--> Gateway :8080 --> ms-tallerpro-bff :8084 --> ms-tallerpro-jobs    :8081
+                                                                         --> ms-tallerpro-catalog :8082
+                                                                         --> ms-tallerpro-report  :8085
+                                                                         --> ms-tallerpro-audit   :8086
 ```
+
+Flujo del Caso 3: **JWT → API Gateway → BFF → microservicio**. El gateway valida el token y
+manda todo `/api/**` al BFF; el reparto por microservicio vive en `ms-tallerpro-bff`.
 
 ## Rutas
 
-| Prefijo en el gateway | Microservicio | Variable de destino |
+| Prefijo en el gateway | Destino | Variable de destino |
 |---|---|---|
-| `/api/v1/ordenes/**` | ms-tallerpro-jobs | `JOBS_URL` (default `http://localhost:8081`) |
-| `/api/v1/talleres/**`, `/api/v1/servicios/**` | ms-tallerpro-catalog | `CATALOG_URL` (default `http://localhost:8082`) |
-| `/api/report/**` | ms-tallerpro-report | `REPORT_URL` (default `http://localhost:8085`) |
-| `/api/audit/**` | ms-tallerpro-audit | `AUDIT_URL` (default `http://localhost:8086`) |
+| `/api/**` | ms-tallerpro-bff (reparte a jobs, catalog, report y audit; ver su README) | `BFF_URL` (default `http://localhost:8084`) |
 | `/actuator/health` | (propio, público) | — |
 
 El path se reenvía tal cual (sin reescritura) y la cabecera `Authorization` se propaga al
-microservicio, que vuelve a validar el token por su cuenta (confianza cero).
+BFF y de ahí al microservicio; ambos vuelven a validar el token por su cuenta (confianza cero).
 
 ## Qué valida el gateway
 
@@ -35,7 +35,7 @@ La autorización por rol (403) la decide cada microservicio.
 |---|---|
 | Sin token / token inválido o vencido | `401` |
 | Origen no permitido por CORS | bloqueado por el navegador |
-| Microservicio destino caído | `503` con `application/problem+json` |
+| BFF o microservicio destino caído | `503` con `application/problem+json` |
 | Ruta no mapeada | `404` |
 
 ## Variables de entorno
@@ -47,7 +47,7 @@ La autorización por rol (403) la decide cada microservicio.
 | `AZURE_TENANT_ID` | — | Tenant de Azure AD (issuer `https://login.microsoftonline.com/<tenant>/v2.0`) |
 | `AZURE_API_CLIENT_ID` | — | Client ID de la API (audience `api://<client-id>`) |
 | `FRONTEND_ORIGINS` | `http://localhost:4321` | Orígenes permitidos por CORS, separados por coma |
-| `JOBS_URL`, `CATALOG_URL`, `REPORT_URL`, `AUDIT_URL` | `localhost:808x` | URL base de cada microservicio |
+| `BFF_URL` | `http://localhost:8084` | URL base del BFF (único destino del gateway) |
 
 > El App Registration debe tener `accessTokenAcceptedVersion = 2`; de lo contrario el `iss` del token
 > será `https://sts.windows.net/<tenant>/` y todas las llamadas darán `401`.
